@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PokéDex Web</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+
+  <!-- ==================== HEADER ==================== -->
+  <header>
+    <div class="logo">Poké<span>Dex</span></div>
+    <nav>
+      <a href="#">Inicio</a>
+      <a href="#">Tipos</a>
+      <a href="#">Favoritos</a>
+    </nav>
+  </header>
+
+  <!-- ==================== HERO ==================== -->
+  <section class="hero">
+    <h1>Explora el<br>mundo Pokémon</h1>
+    <p>Busca a tu Pokémon favorito, conoce sus estadísticas y descubre todos los tipos.</p>
+
+    <div class="search-bar">
+      <input
+        type="text"
+        id="searchInput"
+        placeholder="Buscar Pokémon..."
+        onkeydown="if(event.key==='Enter') buscarPokemon()"
+      />
+      <button class="btn btn-primary" onclick="buscarPokemon()">Buscar</button>
+    </div>
+  </section>
+
+  <!-- ==================== GRID DE POKÉMONES ==================== -->
+  <section class="grid-section">
+    <h2 class="section-title">— Pokémones —</h2>
+    <div class="pokemon-grid" id="pokemonGrid">
+      <!-- Las tarjetas se generan con JavaScript -->
+    </div>
+  </section>
+
+  <!-- ==================== MODAL DE DETALLE ==================== -->
+  <div class="modal-overlay" id="modalOverlay" onclick="cerrarModal(event)">
+    <div class="modal" id="modalContent">
+      <button class="modal-close" onclick="cerrarModal()">✕</button>
+      <img id="modalImg" src="" alt="Pokémon" />
+      <h2 id="modalName"></h2>
+      <div class="type-badges" id="modalTypes"></div>
+
+      <br />
+
+      <div class="stats-grid">
+        <div class="stat-item">
+          <label>HP</label>
+          <div class="stat-bar-wrap">
+            <div class="stat-bar" id="barHP" style="width:0%"></div>
+          </div>
+          <span class="stat-value" id="valHP">-</span>
+        </div>
+        <div class="stat-item">
+          <label>Ataque</label>
+          <div class="stat-bar-wrap">
+            <div class="stat-bar" id="barAtk" style="width:0%; background:#E3350D"></div>
+          </div>
+          <span class="stat-value" id="valAtk">-</span>
+        </div>
+        <div class="stat-item">
+          <label>Defensa</label>
+          <div class="stat-bar-wrap">
+            <div class="stat-bar" id="barDef" style="width:0%; background:#6890F0"></div>
+          </div>
+          <span class="stat-value" id="valDef">-</span>
+        </div>
+        <div class="stat-item">
+          <label>Velocidad</label>
+          <div class="stat-bar-wrap">
+            <div class="stat-bar" id="barSpd" style="width:0%; background:#78C850"></div>
+          </div>
+          <span class="stat-value" id="valSpd">-</span>
+        </div>
+      </div>
+
+      <br />
+
+      <div style="display:flex; gap:1rem; justify-content:center; font-size:0.85rem; color:#8899AA;">
+        <span>📏 Altura: <b id="modalHeight" style="color:#fff">-</b> m</span>
+        <span>⚖️ Peso: <b id="modalWeight" style="color:#fff">-</b> kg</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer>
+    Hecho con <span>♥</span> · Datos de <a href="https://pokeapi.co" target="_blank" style="color:#FFCB05">PokéAPI</a>
+  </footer>
+
+  <!-- ==================== JAVASCRIPT ==================== -->
+  <script>
+    const tipoClases = {
+      fire:'fire', water:'water', grass:'grass', electric:'electric',
+      psychic:'psychic', normal:'normal', poison:'poison', flying:'flying',
+      rock:'rock', dragon:'dragon'
+    };
+
+    // Cargar pokémones al iniciar
+    document.addEventListener('DOMContentLoaded', cargarPokemons);
+
+    async function cargarPokemons() {
+      try {
+        const res  = await fetch('/api/pokemons');
+        const data = await res.json();
+        renderGrid(data);
+      } catch (e) {
+        console.error('Error cargando Pokémones:', e);
+      }
+    }
+
+    function renderGrid(pokemons) {
+      const grid = document.getElementById('pokemonGrid');
+      grid.innerHTML = '';
+
+      pokemons.forEach((p, i) => {
+        const card = document.createElement('div');
+        card.className = 'pokemon-card';
+        card.style.animationDelay = `${i * 0.06}s`;
+        card.innerHTML = `
+          <div class="pokemon-number">#${String(p.id).padStart(3,'0')}</div>
+          <img src="${p.image}" alt="${p.name}" loading="lazy" />
+          <div class="pokemon-name">${p.name}</div>
+          <div class="type-badges" id="types-${p.id}"></div>
+        `;
+        card.onclick = () => abrirModal(p.id);
+        grid.appendChild(card);
+
+        // Cargar tipos por separado
+        fetch(`/api/pokemon/${p.id}`)
+          .then(r => r.json())
+          .then(det => {
+            const cont = document.getElementById(`types-${p.id}`);
+            if (cont) cont.innerHTML = det.types.map(tipoBadge).join('');
+          });
+      });
+    }
+
+    function tipoBadge(tipo) {
+      const cls = tipoClases[tipo] || 'default';
+      return `<span class="type-badge type-${cls}">${tipo}</span>`;
+    }
+
+    async function abrirModal(id) {
+      try {
+        const res  = await fetch(`/api/pokemon/${id}`);
+        const p    = await res.json();
+
+        document.getElementById('modalImg').src      = p.image;
+        document.getElementById('modalName').textContent = `#${String(p.id).padStart(3,'0')} ${p.name}`;
+        document.getElementById('modalTypes').innerHTML   = p.types.map(tipoBadge).join('');
+        document.getElementById('modalHeight').textContent = p.height;
+        document.getElementById('modalWeight').textContent = p.weight;
+
+        // Stats (base máxima ~255)
+        const stats = { HP: p.hp, Atk: p.attack, Def: p.defense, Spd: p.speed };
+        ['HP','Atk','Def','Spd'].forEach(k => {
+          document.getElementById(`val${k}`).textContent = stats[k];
+          // pequeño delay para animar la barra
+          setTimeout(() => {
+            document.getElementById(`bar${k}`).style.width = `${Math.min(100, stats[k]/255*100)}%`;
+          }, 100);
+        });
+
+        document.getElementById('modalOverlay').classList.add('active');
+      } catch(e) { console.error(e); }
+    }
+
+    function cerrarModal(e) {
+      if (!e || e.target === document.getElementById('modalOverlay') || e.target.classList.contains('modal-close')) {
+        // reset barras
+        ['HP','Atk','Def','Spd'].forEach(k => {
+          document.getElementById(`bar${k}`).style.width = '0%';
+        });
+        document.getElementById('modalOverlay').classList.remove('active');
+      }
+    }
+
+    async function buscarPokemon() {
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      if (!query) { cargarPokemons(); return; }
+
+      try {
+        const res = await fetch(`/api/pokemon/${query}`);
+        if (!res.ok) throw new Error('No encontrado');
+        const p = await res.json();
+        renderGrid([{ id: p.id, name: p.name, image: p.image }]);
+      } catch(e) {
+        // Buscar por nombre filtrando los primeros 151
+        const ids = Array.from({length:20},(_,i)=>i+1);
+        const results = [];
+        for (const id of ids) {
+          const r = await fetch(`/api/pokemon/${id}`);
+          const d = await r.json();
+          if (d.name.toLowerCase().includes(query)) {
+            results.push({ id: d.id, name: d.name, image: d.image });
+          }
+        }
+        renderGrid(results.length ? results : []);
+      }
+    }
+  </script>
+
+</body>
+</html>
